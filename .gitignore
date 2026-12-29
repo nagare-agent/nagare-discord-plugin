@@ -1,0 +1,5 @@
+pkg
+dist
+*.nagare_plugin
+nagare-discord-plugin
+plugin-signing-key.pem
