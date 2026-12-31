@@ -2,8 +2,12 @@
   "package_name": "nagare.plugin.discord",
   "name": "Nagare Discord plugin",
   "author": "smtdfc",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "api_version": "1",
-  "features": ["chat", "model_provider", "settings"],
+  "features": [
+    "chat",
+    "model_provider",
+    "settings"
+  ],
   "config_schema": "config.schema.json"
 }
