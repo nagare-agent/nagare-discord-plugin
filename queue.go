@@ -3,6 +3,9 @@ package main
 import (
 	"context"
 	"errors"
+	"strings"
+
+	"github.com/bwmarrin/discordgo"
 )
 
 type queuedMessage struct {
@@ -54,7 +57,7 @@ func (dp *DiscordPlugin) handleSingleMessage(ctx context.Context, msg queuedMess
 	}
 
 	if !dp.hasChannel(channelID) {
-		if err := dp.prepareChatChannel(ctx, channelID); err != nil {
+		if err := dp.prepareChatChannel(ctx, channelID, dp.resolveChannelName(channelID)); err != nil {
 			dp.logger().Error("failed to prepare chat channel", "channelID", channelID, "error", err)
 			_ = dp.sendTextMessage(ctx, channelID, "Oops! Error while preparing chat channel")
 			dp.finishProcessing(channelID)
@@ -71,11 +74,68 @@ func (dp *DiscordPlugin) handleSingleMessage(ctx context.Context, msg queuedMess
 	}
 }
 
-func (dp *DiscordPlugin) prepareChatChannel(ctx context.Context, channelID string) error {
+func (dp *DiscordPlugin) resolveChannelName(channelID string) string {
+	if dp.api == nil || channelID == "" {
+		return ""
+	}
+	channel, err := dp.api.Channel(channelID)
+	if err != nil {
+		dp.logger().Warn("failed to resolve discord channel name", "channelID", channelID, "error", err)
+		return ""
+	}
+
+	channelName := discordChannelName(channel)
+	if channelName == "" {
+		return ""
+	}
+	if channel.GuildID == "" {
+		return channelName
+	}
+
+	guild, err := dp.api.Guild(channel.GuildID)
+	if err != nil {
+		dp.logger().Warn("failed to resolve discord guild name", "channelID", channelID, "guildID", channel.GuildID, "error", err)
+		return channelName
+	}
+	if guild == nil {
+		return channelName
+	}
+	guildName := strings.TrimSpace(guild.Name)
+	if guildName == "" {
+		return channelName
+	}
+	return guildName + " / #" + strings.TrimPrefix(channelName, "#")
+}
+
+func discordChannelName(channel *discordgo.Channel) string {
+	if channel == nil {
+		return ""
+	}
+	if name := strings.TrimSpace(channel.Name); name != "" {
+		return name
+	}
+
+	names := make([]string, 0, len(channel.Recipients))
+	for _, recipient := range channel.Recipients {
+		if recipient == nil {
+			continue
+		}
+		name := strings.TrimSpace(recipient.GlobalName)
+		if name == "" {
+			name = strings.TrimSpace(recipient.Username)
+		}
+		if name != "" {
+			names = append(names, name)
+		}
+	}
+	return strings.Join(names, ", ")
+}
+
+func (dp *DiscordPlugin) prepareChatChannel(ctx context.Context, channelID, channelName string) error {
 	if dp.pluginClient == nil {
 		return errors.New("plugin client is not configured")
 	}
-	return dp.pluginClient.PrepareChatChannel(ctx, channelID)
+	return dp.pluginClient.PrepareChatChannel(ctx, channelID, channelName)
 }
 
 func (dp *DiscordPlugin) sendChatMessage(ctx context.Context, channelID, text string) error {

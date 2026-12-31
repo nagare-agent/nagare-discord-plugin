@@ -14,7 +14,37 @@ type fakeDiscordAPI struct {
 	followups     []*discordgo.WebhookParams
 	commands      []*discordgo.ApplicationCommand
 	nextMessageID string
+	channel       *discordgo.Channel
+	guild         *discordgo.Guild
+	guildErr      error
 	err           error
+}
+
+func (f *fakeDiscordAPI) Channel(channelID string, _ ...discordgo.RequestOption) (*discordgo.Channel, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.err != nil {
+		return nil, f.err
+	}
+	if f.channel != nil {
+		return f.channel, nil
+	}
+	return &discordgo.Channel{ID: channelID}, nil
+}
+
+func (f *fakeDiscordAPI) Guild(guildID string, _ ...discordgo.RequestOption) (*discordgo.Guild, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.guildErr != nil {
+		return nil, f.guildErr
+	}
+	if f.err != nil {
+		return nil, f.err
+	}
+	if f.guild != nil {
+		return f.guild, nil
+	}
+	return &discordgo.Guild{ID: guildID}, nil
 }
 
 func (f *fakeDiscordAPI) ChannelMessageSendComplex(channelID string, data *discordgo.MessageSend, _ ...discordgo.RequestOption) (*discordgo.Message, error) {
